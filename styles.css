@@ -198,6 +198,10 @@ select,
 select {
   margin-top: 4px;
 }
+select + .select-label {
+  display: block;
+  margin-top: 10px;
+}
 .toggle {
   display: flex;
   gap: 6px;
@@ -267,6 +271,7 @@ select {
 }
 .layer-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 0 18px 10px;
 }

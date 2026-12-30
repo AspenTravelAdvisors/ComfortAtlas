@@ -1,10 +1,17 @@
 const d3 = window.d3;
 const el = (id) => document.getElementById(id);
 const fields = Object.fromEntries(
-  ["low", "high", "dew", "cloud", "tax", "crypto", "unknown"].map((id) => [
-    id,
-    el(id),
-  ]),
+  [
+    "low",
+    "high",
+    "dew",
+    "cloud",
+    "tax",
+    "crypto",
+    "cannabis",
+    "alcohol",
+    "unknown",
+  ].map((id) => [id, el(id)]),
 );
 const cryptoLabels = {
   licensed: "Licensing or registration required",
@@ -17,6 +24,36 @@ const cryptoColors = {
   partial: "#efc374",
   prohibited: "#bb6d7a",
   other: "#9f8bbe",
+};
+const cannabisLabels = {
+  legal: "Legal for adults",
+  regional: "Varies by state or region",
+  decriminalized: "Decriminalized",
+  medical: "Medical use only",
+  illegal: "Illegal",
+};
+const cannabisColors = {
+  legal: "#3f9a6b",
+  regional: "#6fb3c9",
+  decriminalized: "#b5d08a",
+  medical: "#efc374",
+  illegal: "#bb6d7a",
+};
+const alcoholLabels = {
+  legal: "Legal",
+  restricted: "Legal with major restrictions",
+  prohibited: "Prohibited",
+};
+const alcoholColors = {
+  legal: "#61ad93",
+  restricted: "#efc374",
+  prohibited: "#bb6d7a",
+};
+// Map layers and filters whose values are categories rather than numbers.
+const categories = {
+  crypto: { labels: cryptoLabels, colors: cryptoColors },
+  cannabis: { labels: cannabisLabels, colors: cannabisColors },
+  alcohol: { labels: alcoholLabels, colors: alcoholColors },
 };
 const noData = "Unavailable";
 const noDataColor = "#d8dfdd";
@@ -146,19 +183,32 @@ function readFilters() {
     cloud: +fields.cloud.value,
     tax: +fields.tax.value < +fields.tax.max ? +fields.tax.value : null,
     crypto: fields.crypto.value,
+    cannabis: fields.cannabis.value,
+    alcohol: fields.alcohol.value,
     includeUnknown: fields.unknown.checked,
   };
 }
 
 function passesPolicy(policy, filters) {
-  const { tax, crypto, includeUnknown } = filters;
+  const { tax, includeUnknown } = filters;
   const rate = policy?.tax?.rate;
-  const status = policy?.crypto?.status;
   const passesTax =
     tax === null || (rate == null ? includeUnknown : rate <= tax);
-  const passesCrypto =
-    crypto === "all" || (status == null ? includeUnknown : crypto === status);
-  return passesTax && passesCrypto;
+  return (
+    passesTax &&
+    Object.keys(categories).every((key) => {
+      const wanted = filters[key];
+      const status = policy?.[key]?.status;
+      if (wanted === "all") return true;
+      if (status == null) return includeUnknown;
+      // A country where some states allow cannabis stays visible under "Legal".
+      // Its cities carry their own state's status and are filtered on that.
+      return (
+        wanted === status ||
+        (key === "cannabis" && wanted === "legal" && status === "regional")
+      );
+    })
+  );
 }
 
 function comfortableDays(values, { low, high, dew, cloud }) {
@@ -180,8 +230,8 @@ function taxText(policy) {
   return policy?.tax ? numberFormat.format(policy.tax.rate) + "%" : noData;
 }
 
-function cryptoText(policy) {
-  return cryptoLabels[policy?.crypto?.status] ?? noData;
+function categoryText(key, policy) {
+  return categories[key].labels[policy?.[key]?.status] ?? noData;
 }
 
 function sourceLink(label, url) {
@@ -252,8 +302,8 @@ function drawLegend() {
     );
   } else {
     legend.replaceChildren(
-      ...Object.entries(cryptoLabels).map(([key, text]) =>
-        swatch(text, cryptoColors[key]),
+      ...Object.entries(categories[layer].labels).map(([key, text]) =>
+        swatch(text, categories[layer].colors[key]),
       ),
       swatch("No data"),
       small,
@@ -267,6 +317,12 @@ async function start() {
   );
   const cities = cityList.filter((city) => weather.days[city.id]);
   const byCountry = d3.group(cities, (city) => city.code);
+  // Cannabis law varies by state in the United States and Australia, so cities
+  // there override the country's status.
+  const cityPolicy = (city) =>
+    city.cannabis
+      ? { ...policy[city.code], cannabis: city.cannabis }
+      : policy[city.code];
   const countryName = (code) =>
     regions[code] ?? (code.length === 2 ? regionNames.of(code) : code);
   const entries = new Map(
@@ -477,7 +533,8 @@ async function start() {
       return days == null ? noDataColor : weatherColor(days);
     if (layer === "tax")
       return policy[code]?.tax ? taxColor(policy[code].tax.rate) : noDataColor;
-    return cryptoColors[policy[code]?.crypto?.status] ?? noDataColor;
+    const { colors } = categories[layer];
+    return colors[policy[code]?.[layer]?.status] ?? noDataColor;
   }
 
   function hover(event, title, text) {
@@ -505,7 +562,10 @@ async function start() {
 
   function hoverText(code, days) {
     if (layer === "tax") return "Top income tax · " + taxText(policy[code]);
-    if (layer === "crypto") return cryptoText(policy[code]);
+    if (layer !== "weather") {
+      const note = policy[code]?.[layer]?.note;
+      return categoryText(layer, policy[code]) + (note ? " · " + note : "");
+    }
     return days == null
       ? "Weather sample unavailable"
       : numberFormat.format(days) + " comfortable days";
@@ -555,7 +615,7 @@ async function start() {
     }
     const { code, name, id, country } = active;
     const metric = country ? sums.get(code) : cityCounts.get(id);
-    const values = policy[code];
+    const values = country ? policy[code] : cityPolicy(active);
     const stats = node("ul");
     const samples = byCountry.get(code)?.length ?? 0;
     const fromGrid = country && gridSums.has(code);
@@ -590,10 +650,26 @@ async function start() {
         " ",
         sourceLink(values.tax.date ?? values.tax.provider, values.tax.url),
       );
-    const crypto = node("li", "Crypto · " + cryptoText(values));
+    const crypto = node("li", "Crypto · " + categoryText("crypto", values));
     if (values?.crypto)
       crypto.append(" ", sourceLink("FATF", policySources.fatf));
     stats.append(tax, crypto);
+    for (const [key, label] of [
+      ["cannabis", "Cannabis"],
+      ["alcohol", "Alcohol"],
+    ]) {
+      const value = values?.[key];
+      const item = node("li", label + " · " + categoryText(key, values));
+      if (value?.note) item.append(" (" + value.note + ")");
+      if (value)
+        item.append(
+          " ",
+          value.url === undefined || value.url.includes("wikipedia.org")
+            ? sourceLink("Wikipedia", value.url ?? policySources[key])
+            : sourceLink("Source", value.url),
+        );
+      stats.append(item);
+    }
     selection.replaceChildren(
       node("strong", country ? name : name + ", " + countryName(code)),
       stats,
@@ -640,7 +716,7 @@ async function start() {
 
   function drawResults(filters) {
     const matches = cities
-      .filter((city) => passesPolicy(policy[city.code], filters))
+      .filter((city) => passesPolicy(cityPolicy(city), filters))
       .sort(
         (a, b) =>
           cityCounts.get(b.id) - cityCounts.get(a.id) ||
@@ -673,7 +749,9 @@ async function start() {
         location,
         node("td", cityCounts.get(city.id)),
         node("td", taxText(policy[city.code])),
-        node("td", cryptoText(policy[city.code])),
+        node("td", categoryText("crypto", policy[city.code])),
+        node("td", categoryText("cannabis", cityPolicy(city))),
+        node("td", categoryText("alcohol", policy[city.code])),
       );
       body.append(row);
     }
@@ -729,7 +807,7 @@ async function start() {
     points
       .attr("display", layer === "weather" ? null : "none")
       .attr("fill", (city) => weatherColor(cityCounts.get(city.id)))
-      .classed("dim", (city) => !passesPolicy(policy[city.code], filters));
+      .classed("dim", (city) => !passesPolicy(cityPolicy(city), filters));
     islands
       .attr("fill", (d) => classifyColor(d.code, sums.get(d.code)))
       .classed("dim", (d) => !passesPolicy(policy[d.code], filters));
@@ -739,6 +817,9 @@ async function start() {
 
   const policySources = {
     fatf: "https://www.fatf-gafi.org/en/publications/Fatfrecommendations/targeted-updated-virtualassets-vasps-2026.html",
+    cannabis: "https://en.wikipedia.org/wiki/Legality_of_cannabis",
+    alcohol:
+      "https://en.wikipedia.org/wiki/List_of_countries_with_alcohol_prohibition",
   };
   const sampleSummary =
     cities.length +
@@ -749,11 +830,15 @@ async function start() {
     weather: sampleSummary,
     tax: "Top statutory personal income tax rate · OECD and supplemental territory summaries",
     crypto: "Virtual asset service provider rules · FATF snapshot, July 2026",
+    cannabis: "Adult-use and medical cannabis law · Wikipedia snapshot, December 2026",
+    alcohol: "National alcohol bans and restrictions · Wikipedia snapshot, December 2026",
   };
   const titles = {
     weather: "Comfortable days per year",
     tax: "Personal income tax",
     crypto: "Crypto regulation",
+    cannabis: "Cannabis law",
+    alcohol: "Alcohol law",
   };
   el("weather-method").textContent =
     "The colored surface is a 1° land grid (about 110 km north to south) of " +
@@ -787,7 +872,7 @@ async function start() {
   el("reset").onclick = () => {
     for (const id of ["low", "high", "dew", "cloud", "tax"])
       fields[id].value = fields[id].defaultValue;
-    fields.crypto.value = "all";
+    for (const key of Object.keys(categories)) fields[key].value = "all";
     fields.unknown.checked = false;
     render();
   };

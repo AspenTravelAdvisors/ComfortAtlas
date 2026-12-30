@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="Compare comfortable weather days, personal income tax and crypto regulation around the world."
+      content="Compare comfortable weather days, personal income tax, crypto regulation, and cannabis and alcohol laws around the world."
     />
     <title>Comfort Atlas | World climate, tax & crypto</title>
     <link rel="stylesheet" href="./styles.css" />
@@ -24,7 +24,7 @@
         <h1>Find your kind of weather.</h1>
         <p>
           Explore comfortable days around the world, then narrow the map by
-          income tax and crypto regulation.
+          income tax, crypto regulation, and cannabis and alcohol laws.
         </p>
       </section>
       <div class="workspace">
@@ -75,11 +75,29 @@
               <option value="prohibited">Explicit prohibition</option>
               <option value="other">Other or undecided</option>
             </select>
-            <label class="toggle"
-              ><input id="unknown" type="checkbox" /> Include unknowns in active
-              filters</label
-            >
           </fieldset>
+          <fieldset>
+            <legend>Cannabis & alcohol</legend>
+            <label class="select-label" for="cannabis">Cannabis</label>
+            <select id="cannabis">
+              <option value="all">Any status</option>
+              <option value="legal">Legal for adults</option>
+              <option value="decriminalized">Decriminalized</option>
+              <option value="medical">Medical use only</option>
+              <option value="illegal">Illegal</option>
+            </select>
+            <label class="select-label" for="alcohol">Alcohol</label>
+            <select id="alcohol">
+              <option value="all">Any status</option>
+              <option value="legal">Legal</option>
+              <option value="restricted">Legal with major restrictions</option>
+              <option value="prohibited">Prohibited</option>
+            </select>
+          </fieldset>
+          <label class="toggle"
+            ><input id="unknown" type="checkbox" /> Include unknowns in active
+            filters</label
+          >
         </aside>
         <section class="map-card" aria-labelledby="map-title">
           <div class="map-header">
@@ -108,6 +126,12 @@
             </button>
             <button type="button" data-layer="crypto" aria-pressed="false">
               Crypto
+            </button>
+            <button type="button" data-layer="cannabis" aria-pressed="false">
+              Cannabis
+            </button>
+            <button type="button" data-layer="alcohol" aria-pressed="false">
+              Alcohol
             </button>
           </div>
           <div id="map" aria-label="Interactive world map">
@@ -147,6 +171,8 @@
                 <th scope="col">Days / year</th>
                 <th scope="col">Top income tax</th>
                 <th scope="col">Crypto rules</th>
+                <th scope="col">Cannabis</th>
+                <th scope="col">Alcohol</th>
               </tr>
             </thead>
             <tbody id="results"></tbody>
@@ -168,6 +194,20 @@
           rules. Categories reflect reported prohibition and licensing or
           registration legislation. Other or undecided includes policies under
           development. Coverage varies by jurisdiction and rules can change.
+        </p>
+        <p>
+          Cannabis and alcohol are December 2026 snapshots of Wikipedia’s
+          country tables, sorted into broad categories. “Legal for adults” means
+          personal use is lawful; sale may still be banned or limited to
+          residents. “Decriminalized” means small amounts are not prosecuted as
+          a crime, though fines can apply. Countries where cannabis is illegal
+          but loosely enforced are shown as illegal, as are those allowing only
+          CBD or a few licensed medicines. City samples in the United States and
+          Australia use their own state’s cannabis status, and the “Legal for
+          adults” filter keeps those two countries visible. Alcohol restrictions
+          cover national rules based on religion, place, licence or time, plus
+          regional bans. Local dry areas elsewhere are not shown. This is not
+          legal advice: check current law before you travel.
         </p>
         <ul>
           <li>
@@ -192,6 +232,27 @@
               href="https://www.fatf-gafi.org/en/publications/Fatfrecommendations/targeted-updated-virtualassets-vasps-2026.html"
               >FATF 2026 virtual assets report, Annex A</a
             >
+          </li>
+          <li>
+            <a href="https://en.wikipedia.org/wiki/Legality_of_cannabis"
+              >Wikipedia legality of cannabis</a
+            >
+            ·
+            <a
+              href="https://en.wikipedia.org/wiki/Legality_of_cannabis_by_U.S._jurisdiction"
+              >by U.S. jurisdiction</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://en.wikipedia.org/wiki/List_of_countries_with_alcohol_prohibition"
+              >Wikipedia countries with alcohol prohibition</a
+            >
+            ·
+            <a href="https://en.wikipedia.org/wiki/Legal_drinking_age"
+              >legal drinking age</a
+            >
+            (CC BY-SA 4.0)
           </li>
           <li>
             <a
